@@ -21,7 +21,7 @@ span-curl /api/v2/auth/clients
 
 ## Prerequisites
 
-- Python 3.10+, with the packages in `scripts/requirements.txt` (`requests`, `zeroconf`)
+- Python 3.10+, with the packages in `scripts/requirements.txt` (`requests`, `zeroconf`, `paho-mqtt`)
 - `jq` (for JSON processing): `brew install jq` (macOS) or `apt install jq` (Linux)
 - `curl` and `openssl` (preinstalled on macOS and most Linux distributions)
 - `mosquitto-clients` (for MQTT): `brew install mosquitto` (macOS) or `apt install mosquitto-clients` (Linux)
@@ -73,6 +73,63 @@ The scripts resolve symlinks to find their library files, so they will work corr
 **Do not copy the scripts** to another location—they will fail to find the required `lib/` files.
 
 ## Scripts
+
+### MQTT message stream
+
+The root `tests.py` discovers a panel, registers using the SPAN Home app
+passphrase, and streams its MQTT messages. Install the
+Python packages above, then run:
+
+```bash
+python tests.py
+```
+
+Enter the Home app passphrase at the prompt, or set `HOP_PASSPHRASE` near the
+top of `tests.py`. If multiple panels are discovered, set `PANEL_SERIAL` or
+pass `--serial SERIAL`. Discovery uses the panel's IP address and prefers
+IPv4. Registration creates a new client on the panel on every run. The script
+uses the returned MQTT credentials and downloads or reuses the panel CA
+certificate via the shared `span-auth` utilities.
+
+The initial CA download and registration use HTTP. Run this only on a trusted
+home network and ensure discovery found the correct panel; investigate
+unexpected CA certificate changes. An IP address must appear in the panel
+server certificate for TLS verification to succeed.
+
+For an existing MQTT credential, set `MQTT_HOST`, `MQTT_USERNAME`, `MQTT_PASSWORD`,
+and `MQTT_CA_FILE` near the top of `tests.py` to skip discovery and registration.
+You can also override the host, username, and CA file on the command line:
+
+```bash
+python tests.py --host span-ab-1234-c5d67.local --username ab-1234-c5d67 --ca-file /path/to/ca.crt
+```
+
+For a manual connection, use the `ebusBrokerPassword` from panel registration.
+Leave `MQTT_PASSWORD` empty to be prompted. The
+`--host`, `--username`, and optional `--port` correspond to `ebusBrokerHost`,
+`ebusBrokerUsername`, and `ebusBrokerMqttsPort` from registration; the port
+defaults to 8883. The current broker username is the lowercase panel serial.
+`--timeout` sets the MQTT connection timeout (default 10 seconds).
+
+The script subscribes to the wildcard topic `ebus/5/#` and prints each message
+as `topic: payload` as it arrives, starting with the broker's retained
+messages, then live updates. Each message is printed as
+`YYYY-MM-DD HH:MM:SS.mmm topic: payload`. The time is this computer's local clock at arrival; the panel publishes no
+timestamps, so retained values show roughly the connect time. It runs until Ctrl+C (exit 130), or use
+`--duration SECONDS` to stop after a set time. The wildcard also includes any
+unrelated eBus devices the broker exposes. Circuit IDs are shown with their
+`info/name`, for example `ebus/5/circuit-15 (Kitchen)/meter/active-power`.
+The retained burst is held until the stream is quiet for one second so names
+are known first; a device without a published name shows its bare ID.
+Non-printable bytes in output are
+escaped. Output may contain sensitive panel information; share it carefully.
+
+Provide the panel CA certificate as `--ca-file`. TLS certificate and hostname
+verification remain enabled, so the broker host must match a name or IP
+address in the panel's certificate. A rejected connection or subscription
+produces an error and a nonzero exit status.
+Passphrases and passwords entered in `tests.py` are stored as plain text;
+**do not commit or share the file with credentials filled in**.
 
 ### span-discover
 
