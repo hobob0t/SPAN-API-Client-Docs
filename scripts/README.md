@@ -77,15 +77,16 @@ The scripts resolve symlinks to find their library files, so they will work corr
 ### MQTT message stream
 
 The root `tests.py` discovers a panel, registers using the SPAN Home app
-passphrase, and streams its MQTT messages. Install the
-Python packages above, then run:
+passphrase, and streams its MQTT messages. Install the root requirements,
+which also include the TigerData PostgreSQL driver, then run:
 
 ```bash
+python -m pip install -r requirements.txt
 python tests.py
 ```
 
-Enter the Home app passphrase at the prompt, or set `HOP_PASSPHRASE` near the
-top of `tests.py`. If multiple panels are discovered, set `PANEL_SERIAL` or
+Enter the Home app passphrase at the prompt, or set `HOP_PASSPHRASE` in
+`config/secrets.py`. If multiple panels are discovered, set `PANEL_SERIAL` or
 pass `--serial SERIAL`. Discovery uses the panel's IP address and prefers
 IPv4. Registration creates a new client on the panel on every run. The script
 uses the returned MQTT credentials and downloads or reuses the panel CA
@@ -97,7 +98,7 @@ unexpected CA certificate changes. An IP address must appear in the panel
 server certificate for TLS verification to succeed.
 
 For an existing MQTT credential, set `MQTT_HOST`, `MQTT_USERNAME`, `MQTT_PASSWORD`,
-and `MQTT_CA_FILE` near the top of `tests.py` to skip discovery and registration.
+and `MQTT_CA_FILE` in `config/secrets.py` to skip discovery and registration.
 You can also override the host, username, and CA file on the command line:
 
 ```bash
@@ -128,7 +129,7 @@ Provide the panel CA certificate as `--ca-file`. TLS certificate and hostname
 verification remain enabled, so the broker host must match a name or IP
 address in the panel's certificate. A rejected connection or subscription
 produces an error and a nonzero exit status.
-Passphrases and passwords entered in `tests.py` are stored as plain text;
+Passphrases and passwords entered in `config/secrets.py` are stored as plain text;
 **do not commit or share the file with credentials filled in**.
 
 ### span-discover
